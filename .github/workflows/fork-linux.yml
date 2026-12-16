@@ -21,11 +21,11 @@ name: fork-linux
 on:
   push:
     branches:
-      - quindos
+      - patched
       - 'upstream/**'
   pull_request:
     branches:
-      - quindos
+      - patched
   workflow_dispatch:
 
 concurrency:

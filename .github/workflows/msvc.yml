@@ -28,7 +28,7 @@ on:
     branches:
       - main
       # Fork branches (see FORK.md).
-      - quindos
+      - patched
       - 'upstream/**'
     tags:
       - 'v*'

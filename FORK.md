@@ -11,7 +11,7 @@ except the few fork-only files listed below.
 |---|---|
 | `main` | Mirror of `mc-imperial/dredd` `main`. Never commit here. |
 | `upstream/<topic>` | One upstream pull request per branch, based on `main`. Each one has tests, is clang-formatted and has nothing fork-specific. |
-| `quindos` (default) | `main` + the commits of all `upstream/*` branches + fork-only commits. Releases are tagged here. |
+| `patched` (default) | `main` + the commits of all `upstream/*` branches + fork-only commits. Releases are tagged here. |
 
 ### Changes waiting for upstream
 
@@ -30,8 +30,8 @@ except the few fork-only files listed below.
 | `upstream/tracking-file-open-once` (stacked on `upstream/tracking-prelude-without-stl`) | Both tracking preludes open the tracking file once for each program, at the first reached mutation group, and keep the stream beside the lock of the file. Each group writes its lines and flushes them under the lock, so that a crash loses no recorded mutant. The preludes used to open and close the file for each group: on Windows, with the virus scanner, a test that reached thousands of groups took many times longer with the tracking than without it, above all with many test processes at the same time. | not opened |
 | `upstream/nrvo-copy-elision` | `getSourceLocationInMainFileForExtremeOfRange` returns a conditional expression, not the named `macro_expansion_location` from one branch. Clang 22 reported the copy with `-Wnrvo`, which `-Weverything` enables, so a build with Clang 22 itself as the compiler stopped with `-Werror`. The Linux CI jobs compile with the runner's Clang 18 and do not see it. | not opened |
 | `upstream/unread-local-values` | Dredd leaves out a mutant whose only effect is another value for a local variable of scalar type that is never referenced, such as the debug variable in `[[maybe_unused]] int n = list.Extent();`: the insertion of `!`, `~` or `-`, an operator replacement that evaluates the same operands, or any mutant of an initializer without side effects. A mutant that can skip or change a side effect is kept, such as the replacement of `list.Extent()` with 0, which skips the call, and so are `++` and `--` of a variable that the initializer reads. Optimisation `--opt-do-not-mutate-unread-local-values`, on by default. The single-file tests that used unread variables read them with `(void)x;`, so that they keep their mutants. | not opened |
-| `upstream/keep-final-return` | Dredd no longer removes a statement in tail position of a function or lambda that returns a value, that is, a statement after which control flows off the end of the function when it completes normally: the `return x;` that ends the body, the return statement of the last branch of a final `if`/`else` or `switch`, a final `throw`, `std::abort()` or infinite loop, and the last statement of a `try` block or handler. Without it, control flows off the end of the function, which is undefined behaviour: the mutant returns whatever is left in the return register, so a test passes or fails by chance, as `removeStmt:Remove` of `return !intscts.IsEmpty();` in QUINDOS did. An early return, the return statement of a case that falls through to the next case, a statement of a void function and the final return of `main` are still removed. A generic lambda or an `auto` template without a return statement with an operand counts as void. The rule holds with `--no-mutation-opts` too. | not opened |
-| `upstream/abs-argument` | Dredd no longer inserts `-` before the only argument of `abs`, `labs`, `llabs`, `imaxabs`, `fabs`, `fabsf` or `fabsl`, in the global namespace or in `std`: `abs(-x)` equals `abs(x)`, so the mutant cannot be killed, as for `i4 i = abs(jidx);` in QUINDOS. The insertion of `-` before the call stays, and so do the other mutants of the argument. Part of optimisation `--opt-avoid-redundant-operator-mutation-combinations`, on by default. | not opened |
+| `upstream/keep-final-return` | Dredd no longer removes a statement in tail position of a function or lambda that returns a value, that is, a statement after which control flows off the end of the function when it completes normally: the `return x;` that ends the body, the return statement of the last branch of a final `if`/`else` or `switch`, a final `throw`, `std::abort()` or infinite loop, and the last statement of a `try` block or handler. Without it, control flows off the end of the function, which is undefined behaviour: the mutant returns whatever is left in the return register, so a test passes or fails by chance, as `removeStmt:Remove` of `return !intscts.IsEmpty();` in a large C++ code base did. An early return, the return statement of a case that falls through to the next case, a statement of a void function and the final return of `main` are still removed. A generic lambda or an `auto` template without a return statement with an operand counts as void. The rule holds with `--no-mutation-opts` too. | not opened |
+| `upstream/abs-argument` | Dredd no longer inserts `-` before the only argument of `abs`, `labs`, `llabs`, `imaxabs`, `fabs`, `fabsf` or `fabsl`, in the global namespace or in `std`: `abs(-x)` equals `abs(x)`, so the mutant cannot be killed, as for `i4 i = abs(jidx);` in a large C++ code base. The insertion of `-` before the call stays, and so do the other mutants of the argument. Part of optimisation `--opt-avoid-redundant-operator-mutation-combinations`, on by default. | not opened |
 
 ### Fork-only files
 
@@ -40,7 +40,7 @@ except the few fork-only files listed below.
   LLVM 17 and 22 on every push.
 - `scripts/msvc/Install-Dredd.ps1`: installer for the zip package, for the
   repositories that use Dredd.
-- Extra triggers in `.github/workflows/msvc.yml` for `quindos` and
+- Extra triggers in `.github/workflows/msvc.yml` for `patched` and
   `upstream/**`.
 
 ## Updating from upstream
@@ -61,21 +61,21 @@ for b in upstream/prelude-thread-local-keyword upstream/super-in-lazy-operand up
   git rebase --onto upstream/tracking-prelude-without-stl "$old_tracking_prelude_without_stl" "$b"
 done
 git rebase --onto upstream/newer-llvm "$old_newer_llvm" upstream/msvc-ci
-git rebase --onto main "$old_main" quindos   # replays topic commits + fork-only commits
-git push --force-with-lease origin main 'upstream/*' quindos
+git rebase --onto main "$old_main" patched   # replays topic commits + fork-only commits
+git push --force-with-lease origin main 'upstream/*' patched
 ```
 
 - If git reports a commit as already upstream during the rebase, drop it.
   When a topic is merged upstream, delete its branch and remove its row above.
 - Consumers pin release zips (version + SHA-256), not branch commits, so
-  rewriting `quindos` does not affect them.
+  rewriting `patched` does not affect them.
 - Exit: when no patches are left, use upstream releases and archive this
   repository.
 
 ## Releases
 
-Tag `quindos` with `v<upstream version>-quindos.<n>`, for example
-`v1.0-quindos.1`. The `msvc` workflow builds the zip and attaches it and its
+Tag `patched` with `v<upstream version>-patched.<n>`, for example
+`v1.0-patched.1`. The `msvc` workflow builds the zip and attaches it and its
 `.sha256` to a GitHub release. Builds from other pushes are kept as workflow
 artifacts.
 
